@@ -9,19 +9,22 @@
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
 import csv
+from datetime import datetime
+from pathlib import Path
 
 import config
 
 
 def 읽기(경로):
     """CSV 파일을 읽어 사전 목록으로 돌려준다."""
+    경로 = Path(경로)
+    if not 경로.is_absolute():
+        경로 = Path(__file__).resolve().parent / 경로
+
     행들 = []
-    try:
-        with open(경로, encoding="utf-8") as f:
-            for 행 in csv.DictReader(f):
-                행들.append(행)
-    except:
-        return []
+    with open(경로, encoding="utf-8") as f:
+        for 행 in csv.DictReader(f):
+            행들.append(행)
     return 행들
 
 
@@ -39,12 +42,21 @@ def 정제(행들, 설정):
             continue
 
         try:
-            값 = int(원값)
+            if "~" in 원값:
+                시작문자, 끝문자 = 원값.split("~")
+                시작 = datetime.strptime(시작문자.strip(), "%H:%M")
+                끝 = datetime.strptime(끝문자.strip(), "%H:%M")
+                분 = (끝 - 시작).total_seconds() / 60
+                if 분 < 0:
+                    분 += 24 * 60
+                값 = 분 / 60
+            else:
+                값 = int(원값)
         except ValueError:
             버림["숫자가 아님"] += 1
             continue
 
-        if 값 < 0 or 값 >= 설정["최댓값"]:
+        if 값 < 0 or 값 > 설정["최댓값"]:
             버림["범위 밖"] += 1
             continue
 
@@ -65,7 +77,7 @@ def 분석하고_출력하기(남김, 설정):
             합계[분류] = 0
         합계[분류] = 합계[분류] + 값
     for 분류 in sorted(합계, key=lambda k: -합계[k]):
-        print("  %-12s %10s %s" % (분류, format(합계[분류], ","), 단위))
+        print("  %-12s %10s %s" % (분류, format(합계[분류], ",g"), 단위))
 
     print()
     print("[분류별 건수]")
@@ -86,7 +98,7 @@ def 분석하고_출력하기(남김, 설정):
         if 값 > 최대[분류]:
             최대[분류] = 값
     for 분류 in sorted(최대, key=lambda k: -최대[k]):
-        print("  %-12s %10s %s" % (분류, format(최대[분류], ","), 단위))
+        print("  %-12s %10s %s" % (분류, format(최대[분류], ",g"), 단위))
 
     print()
     if len(남김) > 0:
